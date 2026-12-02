@@ -9,6 +9,8 @@ export interface GpsFix {
   alt: number
   /** Ground speed in m/s. */
   speed: number
+  /** Dilution of precision (lower is better), when the camera reports it. */
+  dop?: number
 }
 
 export interface GpmfPayload {
@@ -17,6 +19,8 @@ export interface GpmfPayload {
   gpsTime?: number
   /** Accelerometer readings in m/s², as reported by the camera ([axis0, axis1, axis2]). */
   accel: [number, number, number][]
+  /** Camera name (DVNM), such as "HERO11 Black", when the payload has one. */
+  model?: string
 }
 
 interface Klv {
@@ -123,19 +127,22 @@ export function parseGpmf(view: DataView): GpmfPayload {
   for (const devc of readKlvs(view, 0, view.byteLength)) {
     if (devc.key !== 'DEVC') continue
     for (const strm of readKlvs(view, devc.dataStart, devc.dataStart + devc.dataLength)) {
+      if (strm.key === 'DVNM' || strm.key === 'MINF') result.model ??= readString(view, strm)
       if (strm.key !== 'STRM') continue
       let scal: number[] = [1]
       let typeDef: string | undefined
       let gpsFix = 3
+      let gpsDop: number | undefined
       for (const k of readKlvs(view, strm.dataStart, strm.dataStart + strm.dataLength)) {
         if (k.key === 'SCAL') scal = readNumbers(view, k)
         else if (k.key === 'TYPE') typeDef = readString(view, k)
         else if (k.key === 'GPSF') gpsFix = readNumber(view, k.type, k.dataStart)
+        else if (k.key === 'GPSP') gpsDop = readNumber(view, k.type, k.dataStart) / 100
         else if (k.key === 'GPSU') result.gpsTime ??= parseGpsu(readString(view, k))
         else if (k.key === 'GPS5') {
           if (gpsFix < 2) continue
           for (const [lat, lon, alt, speed] of readRows(view, k, scal, typeDef)) {
-            result.gps.push({ lat, lon, alt, speed })
+            result.gps.push(gpsDop === undefined ? { lat, lon, alt, speed } : { lat, lon, alt, speed, dop: gpsDop })
           }
         } else if (k.key === 'GPS9') {
           // lat, lon, alt, 2D speed, 3D speed, days, secs, DOP, fix
@@ -143,7 +150,7 @@ export function parseGpmf(view: DataView): GpmfPayload {
             if ((row[8] ?? 3) < 2) continue
             // Days since 2000-01-01 and seconds since midnight, UTC.
             result.gpsTime ??= GPS9_EPOCH + row[5] * 86400 + row[6]
-            result.gps.push({ lat: row[0], lon: row[1], alt: row[2], speed: row[3] })
+            result.gps.push({ lat: row[0], lon: row[1], alt: row[2], speed: row[3], dop: row[7] })
           }
         } else if (k.key === 'ACCL') {
           for (const [a, b, c] of readRows(view, k, scal, typeDef)) result.accel.push([a, b, c])

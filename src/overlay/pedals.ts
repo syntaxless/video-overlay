@@ -1,4 +1,5 @@
 import type { Sample } from '../telemetry/types'
+import { roundedRect } from './common'
 import type { Ctx } from './speed'
 
 export interface PedalOptions {
@@ -79,5 +80,5 @@ export function drawPedals(ctx: Ctx, height: number, sample: Sample | undefined,
 
 function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
+  roundedRect(ctx, x, y, w, h, r)
 }

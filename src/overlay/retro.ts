@@ -5,11 +5,24 @@
 import { describeWeather, type Weather } from '../telemetry/openmeteo'
 import type { Sample, Telemetry } from '../telemetry/types'
 import { indexAt, type Ctx, type Units } from './common'
-import { M_TO_FT, profile } from './elevation'
+import { M_TO_FT, profile, profileGeometry, type Profile } from './elevation'
 import { compassPoint } from './info'
 import type { PedalOptions } from './pedals'
-import { project } from './route'
+import { project, routeBox, routeGeometry, type Projected } from './route'
 import type { SpeedStyle } from './speed'
+
+/** The retro look's typefaces and colours, for apps that draw their own panels in the same style. */
+export const RETRO = {
+  display: 'Orbitron, "Share Tech Mono", ui-monospace, monospace',
+  mono: '"Share Tech Mono", ui-monospace, Menlo, Consolas, monospace',
+  cyan: '#2ef2ff',
+  magenta: '#ff3df2',
+  amber: '#ffc53d',
+  green: '#3dff9a',
+  red: '#ff3d5a',
+  dim: 'rgba(46, 242, 255, 0.16)',
+  panel: 'rgba(8, 4, 24, 0.62)',
+}
 
 const DISPLAY = 'Orbitron, "Share Tech Mono", ui-monospace, monospace'
 const MONO = '"Share Tech Mono", ui-monospace, Menlo, Consolas, monospace'
@@ -28,18 +41,18 @@ export function loadRetroFonts(): Promise<unknown> {
   return Promise.all(['700 16px Orbitron', '900 16px Orbitron', '400 16px "Share Tech Mono"'].map((f) => document.fonts.load(f)))
 }
 
-function glow(ctx: Ctx, color: string, blur: number) {
+export function glow(ctx: Ctx, color: string, blur: number) {
   ctx.shadowColor = color
   ctx.shadowBlur = blur
 }
 
-function noGlow(ctx: Ctx) {
+export function noGlow(ctx: Ctx) {
   ctx.shadowBlur = 0
   ctx.shadowColor = 'transparent'
 }
 
 /** A box with its top-left and bottom-right corners cut off. */
-function chamfer(ctx: Ctx, x: number, y: number, w: number, h: number, c: number) {
+export function chamfer(ctx: Ctx, x: number, y: number, w: number, h: number, c: number) {
   ctx.beginPath()
   ctx.moveTo(x + c, y)
   ctx.lineTo(x + w, y)
@@ -54,7 +67,7 @@ function chamfer(ctx: Ctx, x: number, y: number, w: number, h: number, c: number
  * Dark glass panel with scanlines, a neon edge and a label tab hanging off
  * its top edge.
  */
-function hudPanel(ctx: Ctx, u: number, x: number, y: number, w: number, h: number, label?: string) {
+export function hudPanel(ctx: Ctx, u: number, x: number, y: number, w: number, h: number, label?: string) {
   const c = 16 * u
   ctx.save()
   chamfer(ctx, x, y, w, h, c)
@@ -109,7 +122,7 @@ function hudPanel(ctx: Ctx, u: number, x: number, y: number, w: number, h: numbe
 }
 
 /** Mixes two #rrggbb colours. */
-function mix(a: string, b: string, f: number): string {
+export function mix(a: string, b: string, f: number): string {
   const p = (s: string, i: number) => parseInt(s.slice(i, i + 2), 16)
   const ch = (i: number) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * f)
   return `rgb(${ch(1)}, ${ch(3)}, ${ch(5)})`
@@ -124,12 +137,17 @@ const UNIT_LABEL = { mph: 'MPH', kmh: 'KM/H' }
 /** Speed as a ring of neon segments with a sunset-gradient number, bottom-left. */
 export function drawRetroSpeed(ctx: Ctx, height: number, sample: Sample | undefined, style: SpeedStyle) {
   const u = height / 1080
-  const size = SPEED_BOX * u
-  const x = 42 * u
-  const y = height - 42 * u - size
   const speed = sample?.speed !== undefined ? sample.speed * MPS_TO[style.unit] : undefined
-  const fraction = speed === undefined ? 0 : Math.min(Math.max(speed / style.max, 0), 1)
-  const text = speed === undefined ? '--' : Math.round(speed).toString()
+  drawRetroSpeedGauge(ctx, 42 * u, height - 42 * u, u, speed, style.max, UNIT_LABEL[style.unit])
+}
+
+/** The retro speed panel (276 x 276 at 1080p) with its bottom-left at (left, bottom). Value, max and label in the caller's unit. */
+export function drawRetroSpeedGauge(ctx: Ctx, left: number, bottom: number, u: number, value: number | undefined, max: number, label: string) {
+  const size = SPEED_BOX * u
+  const x = left
+  const y = bottom - size
+  const fraction = value === undefined ? 0 : Math.min(Math.max(value / max, 0), 1)
+  const text = value === undefined ? '--' : Math.round(value).toString()
 
   ctx.save()
   hudPanel(ctx, u, x, y, size, size, 'VELOCITY')
@@ -141,8 +159,8 @@ export function drawRetroSpeed(ctx: Ctx, height: number, sample: Sample | undefi
   // Fine scale ring outside the segments.
   const ro = 116 * u
   ctx.lineCap = 'butt'
-  for (let v = 0; v <= style.max + 1e-6; v += 10) {
-    const a = start + sweep * (v / style.max)
+  for (let v = 0; v <= max + 1e-6; v += 10) {
+    const a = start + sweep * (v / max)
     const major = v % 20 === 0
     const r0 = ro - (major ? 8 : 4) * u
     ctx.beginPath()
@@ -195,7 +213,7 @@ export function drawRetroSpeed(ctx: Ctx, height: number, sample: Sample | undefi
   ctx.font = `400 ${22 * u}px ${MONO}`
   ctx.fillStyle = CYAN
   glow(ctx, CYAN, 8 * u)
-  ctx.fillText(UNIT_LABEL[style.unit], cx, cy + 100 * u)
+  ctx.fillText(label, cx, cy + 100 * u)
   noGlow(ctx)
   ctx.restore()
 }
@@ -281,10 +299,17 @@ export function drawRetroInfo(
   let x = 42 * u
   const y = 42 * u
   const h = 84 * u
-  ctx.save()
-
   if (opts.compass) {
-    const w = 340 * u
+    drawRetroHeading(ctx, x, y, 340 * u, h, u, heading)
+    x += 340 * u + 20 * u
+  }
+  if (opts.weather && weather) drawRetroWeather(ctx, x, y, h, u, weather, units)
+}
+
+/** Heading tape (50 degrees either side) with its top-left at (x, y); 340 x 84 at 1080p in the app. */
+export function drawRetroHeading(ctx: Ctx, x: number, y: number, w: number, h: number, u: number, heading: number | undefined) {
+  ctx.save()
+  {
     hudPanel(ctx, u, x, y, w, h, 'HEADING')
     const cx = x + w / 2
     if (heading !== undefined) {
@@ -345,10 +370,14 @@ export function drawRetroInfo(
     ctx.textBaseline = 'middle'
     ctx.fillText(value, cx, byt + bh / 2 + u)
     noGlow(ctx)
-    x += w + 20 * u
   }
+  ctx.restore()
+}
 
-  if (opts.weather && weather) {
+/** Temperature, sky and wind readout with its top-left at (x, y). Returns its width. */
+export function drawRetroWeather(ctx: Ctx, x: number, y: number, h: number, u: number, weather: Weather, units: Units): number {
+  ctx.save()
+  {
     const temp = units === 'imperial' ? weather.temperature * 1.8 + 32 : weather.temperature
     const wind = units === 'imperial' ? weather.windSpeed / 1.609344 : weather.windSpeed
     const main = `${Math.round(temp)}°${units === 'imperial' ? 'F' : 'C'}`
@@ -379,8 +408,9 @@ export function drawRetroInfo(
     ctx.fillText(line1, dx, y + h / 2 - 12 * u)
     ctx.fillStyle = 'rgba(46, 242, 255, 0.7)'
     ctx.fillText(line2, dx, y + h / 2 + 14 * u)
+    ctx.restore()
+    return w
   }
-  ctx.restore()
 }
 
 /** The route on a radar grid, with a pulsing target reticle for the car, top-right. */
@@ -388,14 +418,12 @@ export function drawRetroRoute(ctx: Ctx, width: number, height: number, route: T
   const p = project(route)
   if (!p) return
   const u = height / 1080
-  const max = 300 * u
-  const pad = 24 * u
-  const boxW = Math.max(max * p.w, 120 * u)
-  const boxH = Math.max(max * p.h, 120 * u)
-  const x0 = width - 42 * u - boxW - pad * 2
-  const y0 = 42 * u
-  const pw = boxW + pad * 2
-  const ph = boxH + pad * 2
+  const b = routeBox(p, u)
+  drawRetroRoutePanel(ctx, width - 42 * u - b.w, 42 * u, b.w, b.h, u, p, t)
+}
+
+/** Retro route panel with its top-left at (x0, y0); the route is fitted inside, centred. */
+export function drawRetroRoutePanel(ctx: Ctx, x0: number, y0: number, pw: number, ph: number, u: number, p: Projected, t: number) {
   ctx.save()
   hudPanel(ctx, u, x0, y0, pw, ph, 'NAV')
 
@@ -417,11 +445,7 @@ export function drawRetroRoute(ctx: Ctx, width: number, height: number, route: T
   ctx.stroke()
   ctx.restore()
 
-  const s = Math.min(boxW / Math.max(p.w, 1e-6), boxH / Math.max(p.h, 1e-6))
-  const ox = x0 + pad + (boxW - p.w * s) / 2
-  const oy = y0 + pad + (boxH - p.h * s) / 2
-  const X = (i: number) => ox + p.xs[i] * s
-  const Y = (i: number) => oy + p.ys[i] * s
+  const { X, Y, now, dot } = routeGeometry(p, x0, y0, pw, ph, u, t)
 
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -431,15 +455,8 @@ export function drawRetroRoute(ctx: Ctx, width: number, height: number, route: T
   for (let i = 0; i < p.xs.length; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(i), Y(i))
   ctx.stroke()
 
-  const now = indexAt(p.times, t)
-  if (now >= 0) {
-    let dx = X(now)
-    let dy = Y(now)
-    if (now < p.xs.length - 1) {
-      const f = (t - p.times[now]) / (p.times[now + 1] - p.times[now])
-      dx += (X(now + 1) - dx) * f
-      dy += (Y(now + 1) - dy) * f
-    }
+  if (dot) {
+    const [dx, dy] = dot
     ctx.strokeStyle = MAGENTA
     ctx.lineWidth = 4 * u
     glow(ctx, MAGENTA, 12 * u)
@@ -476,8 +493,11 @@ export function drawRetroElevation(ctx: Ctx, width: number, height: number, rout
   const u = height / 1080
   const w = 380 * u
   const h = 150 * u
-  const x0 = width - 42 * u - w
-  const y0 = height - 42 * u - h
+  drawRetroElevationPanel(ctx, width - 42 * u - w, height - 42 * u - h, w, h, u, p, alt, t, units)
+}
+
+/** Retro elevation panel with its top-left at (x0, y0). `alt` in metres (undefined before the start). */
+export function drawRetroElevationPanel(ctx: Ctx, x0: number, y0: number, w: number, h: number, u: number, p: Profile, alt: number | undefined, t: number, units: Units) {
   ctx.save()
   hudPanel(ctx, u, x0, y0, w, h, 'ALTITUDE')
 
@@ -495,16 +515,7 @@ export function drawRetroElevation(ctx: Ctx, width: number, height: number, rout
   ctx.fillStyle = CYAN
   ctx.fillText(units === 'imperial' ? 'FT' : 'M', x0 + pad + valueW + 10 * u, y0 + 52 * u)
 
-  const gx = x0 + pad
-  const gw = w - pad * 2
-  const gy = y0 + 68 * u
-  const gh = h - 68 * u - pad
-  const range = Math.max(p.max - p.min, 30)
-  const mid = (p.max + p.min) / 2
-  const t0 = p.times[0]
-  const t1 = p.times[p.times.length - 1]
-  const X = (time: number) => gx + ((time - t0) / Math.max(t1 - t0, 1e-6)) * gw
-  const Y = (a: number) => gy + gh / 2 - ((a - mid) / range) * gh
+  const { gx, gw, gy, gh, t0, t1, X, Y } = profileGeometry(p, x0, y0, w, h, u)
   const nowX = X(Math.min(Math.max(t, t0), t1))
   const started = alt !== undefined && indexAt(p.times, t) >= 0
 
@@ -565,5 +576,53 @@ export function drawRetroElevation(ctx: Ctx, width: number, height: number, rout
     ctx.fill()
     noGlow(ctx)
   }
+  ctx.restore()
+}
+
+/**
+ * Retro g-force meter: a target with a reticle at the current g (x right,
+ * y forward, in g; 1.2 g reaches the outer ring), top-left at (x, y).
+ */
+export function drawRetroGMeter(ctx: Ctx, x: number, y: number, size: number, u: number, gx: number, gy: number) {
+  ctx.save()
+  hudPanel(ctx, u, x, y, size, size, 'G-FORCE')
+  const cx = x + size / 2
+  const cy = y + size / 2 - 8 * u
+  const R = 78 * u
+  ctx.strokeStyle = 'rgba(46, 242, 255, 0.35)'
+  ctx.lineWidth = 1.5 * u
+  for (const r of [0.5, 1]) {
+    ctx.beginPath()
+    ctx.arc(cx, cy, R * r, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.moveTo(cx - R, cy)
+  ctx.lineTo(cx + R, cy)
+  ctx.moveTo(cx, cy - R)
+  ctx.lineTo(cx, cy + R)
+  ctx.stroke()
+  const gm = Math.hypot(gx, gy)
+  const cl = Math.min(1, 1.2 / Math.max(gm, 1e-6))
+  const px = cx + (gx * cl * R) / 1.2
+  const py = cy - (gy * cl * R) / 1.2
+  ctx.strokeStyle = AMBER
+  glow(ctx, AMBER, 10 * u)
+  ctx.lineWidth = 2.5 * u
+  ctx.beginPath()
+  ctx.arc(px, py, 10 * u, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.arc(px, py, 3.5 * u, 0, Math.PI * 2)
+  ctx.fill()
+  noGlow(ctx)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `700 ${24 * u}px ${DISPLAY}`
+  ctx.fillStyle = '#ffffff'
+  glow(ctx, CYAN, 10 * u)
+  ctx.fillText(gm.toFixed(2) + ' G', cx, y + size - 14 * u)
+  noGlow(ctx)
   ctx.restore()
 }
