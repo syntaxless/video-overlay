@@ -41,6 +41,16 @@ GOPRO_SAMPLES=~/gopro-samples npm test
 - `src/overlay/` holds the widgets. Each one is a plain function that draws on a canvas, so preview and export use the same code.
 - `src/render/export.ts` decodes, draws and re-encodes every frame with [Mediabunny](https://mediabunny.dev) and WebCodecs.
 
+## Widget module
+
+The overlay widgets and the GoPro GPS reader are also built as one plain ES module, `dist/lib/video-overlay.js` (`npm run build:lib`, and part of `npm run build`; entry `src/lib.ts`). It has no React and nothing about cars: each widget draws on a 2D canvas at a position and scale you pass (`u` is 1 at 1080p), with your own speed, unit label and colours (`Skin`), so the same widgets fit a car, a mountain bike, a snowboard or a jet ski. The app draws with the same functions, so the two can't drift apart.
+
+It is published with the site at https://syntaxless.github.io/video-overlay/lib/video-overlay.js. [Dragon Drive](https://github.com/syntaxless/dragon-drive) vendors a copy (`vendor/video-overlay/`, refreshed with its `vendor-overlay.sh`) and adds car-only pieces such as timed runs on top. Change the widgets here, not in a vendored copy.
+
+- Standard look: `drawSpeedGauge` (ring, needle, digital or bar), `drawCompassBadge`, `drawWeatherChip`, `drawRoutePanel`, `drawElevationPanel`, `drawGMeter`, `drawPedals`.
+- Retro HUD look: the same as `drawRetro…`, plus `hudPanel`, `RETRO` (fonts and colours) and `glow` for panels of your own.
+- Data: `projectTrack` and `profileOf` turn `{t, lat, lon, alt}` points into what the map and elevation widgets draw; `readGoProGps` reads a GoPro MP4's GPS, camera name and clock.
+
 ## Roadmap
 
 1. Layout editor and presets.

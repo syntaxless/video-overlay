@@ -54,4 +54,15 @@ describe('parseGpmf', () => {
     const data = nest('DEVC', nest('STRM', gpsf, gps5))
     expect(parseGpmf(new DataView(data.buffer)).gps).toHaveLength(0)
   })
+
+  test('reads the camera name and the GPS5 precision', () => {
+    const name = new TextEncoder().encode('HERO9 Black')
+    const dvnm = klv('DVNM', 'c', 1, name.length, name)
+    const gpsp = klv('GPSP', 'S', 2, 1, new Uint8Array([0x01, 0xc2]))
+    const gps5 = klv('GPS5', 'l', 20, 1, int32s(1, 2, 3, 4, 5))
+    const data = nest('DEVC', dvnm, nest('STRM', gpsp, gps5))
+    const out = parseGpmf(new DataView(data.buffer))
+    expect(out.model).toBe('HERO9 Black')
+    expect(out.gps[0].dop).toBeCloseTo(4.5, 6)
+  })
 })

@@ -6,10 +6,42 @@ export const ACCENT = '#ffb020'
 
 export type Units = 'imperial' | 'metric'
 
-export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.fillStyle = PANEL
+/**
+ * Colours and typeface of the standard look. Apps that use these widgets
+ * (Dragon Drive) pass their own so the widgets match the rest of the app.
+ */
+export interface Skin {
+  font: string
+  /** Multiplies every text size; a narrow typeface reads better a little larger. */
+  size: number
+  /** Fill behind each widget. */
+  panel: string
+  /** The speed ring, needle, unit and bar. */
+  fill: string
+  /** The driven part of the route, the dot on it and the dot on the elevation profile. */
+  marker: string
+}
+
+export const STANDARD: Skin = { font: FONT, size: 1, panel: PANEL, fill: '#3b9cff', marker: ACCENT }
+
+/** Adds a rounded rectangle to the current path. Falls back to arcs where roundRect is missing (Safari before 16). */
+export function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r)
+    return
+  }
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
+export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, skin: Skin = STANDARD) {
+  ctx.fillStyle = skin.panel
   ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
+  roundedRect(ctx, x, y, w, h, r)
   ctx.fill()
 }
 
