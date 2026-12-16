@@ -1,6 +1,6 @@
 {
   "name": "Super Simple Video Overlay",
-  "short_name": "SVO",
+  "short_name": "SSVO",
   "description": "Add speed, throttle and brake overlays to your driving videos, in your browser.",
   "start_url": "./",
   "scope": "./",
