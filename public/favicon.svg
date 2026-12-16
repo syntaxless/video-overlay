@@ -8,10 +8,10 @@
   <path d="M 121.6 390.4 A 190 190 0 1 1 390.4 390.4" fill="none" stroke="#24304a" stroke-width="28" stroke-linecap="round"/>
   <!-- gauge fill -->
   <path d="M 121.6 390.4 A 190 190 0 1 1 431.5 183.3" fill="none" stroke="url(#arc)" stroke-width="28" stroke-linecap="round"/>
-  <!-- SVO -->
-  <g transform="translate(256 256) scale(.88) translate(-256 -256)" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 189 214 Q 189 196 154 196 Q 119 196 119 226 Q 119 256 154 256 Q 189 256 189 286 Q 189 316 154 316 Q 119 316 119 298"/>
-    <path d="M 219 196 L 256 316 L 293 196"/>
-    <rect x="323" y="196" width="70" height="120" rx="35"/>
+  <!-- SVO: Orbitron Black (SIL OFL 1.1), converted to outlines -->
+  <g fill="#fff">
+    <path transform="translate(106.00 296.62) scale(0.11282 -0.11282)" d="M202 0Q162 0 128.0 20.0Q94 40 74.0 74.0Q54 108 54 148V215H209V156H617V282H202Q162 282 128.0 302.0Q94 322 74.0 355.5Q54 389 54 430V572Q54 613 74.0 646.5Q94 680 128.0 700.0Q162 720 202 720H626Q666 720 699.5 700.0Q733 680 753.5 646.5Q774 613 774 572V505H617V564H209V438H626Q666 438 699.5 418.0Q733 398 753.5 364.5Q774 331 774 290V148Q774 108 753.5 74.0Q733 40 699.5 20.0Q666 0 626 0Z"/>
+    <path transform="translate(199.42 296.62) scale(0.11282 -0.11282)" d="M452 0 35 720H215L517 197L819 720H998L581 0Z"/>
+    <path transform="translate(312.58 296.62) scale(0.11282 -0.11282)" d="M202 0Q162 0 128.0 20.0Q94 40 74.0 74.0Q54 108 54 148V572Q54 613 74.0 646.5Q94 680 128.0 700.0Q162 720 202 720H626Q666 720 699.5 700.0Q733 680 753.5 646.5Q774 613 774 572V148Q774 108 753.5 74.0Q733 40 699.5 20.0Q666 0 626 0ZM209 156H617V564H209Z"/>
   </g>
 </svg>
