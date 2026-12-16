@@ -212,7 +212,10 @@ export default function App() {
   return (
     <main>
       <header>
-        <h1>Super Simple Video Overlay</h1>
+        <h1>
+          <img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={36} height={36} />
+          Super Simple Video Overlay
+        </h1>
         <p className="muted">
           Add speed, throttle and brake to your driving videos. Everything runs in your browser; nothing is uploaded.
         </p>
