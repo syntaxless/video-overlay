@@ -251,7 +251,9 @@ export default function App() {
       <header>
         <h1>
           <img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={36} height={36} />
-          Super Simple Video Overlay
+          <span className="title">
+            <span>Super Simple</span> <span>Video Overlay</span>
+          </span>
         </h1>
         <p className="muted">
           Add telemetry to your videos. Everything runs in your browser; nothing is uploaded.
