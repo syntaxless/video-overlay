@@ -57,7 +57,7 @@ input[type='number'] { width: 6em; }
 .widgets { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 0 0 16px; }
 .widgets label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .widgets .unavailable { opacity: 0.45; cursor: default; }
-main.landing { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-top: 24px; padding-bottom: 24px; }
+main.landing { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding-top: 24px; padding-bottom: 24px; }
 main.landing h1 { justify-content: center; }
 main.landing .panel { text-align: left; width: 100%; }
 .dropzone {
@@ -78,7 +78,9 @@ main.landing .panel { text-align: left; width: 100%; }
 .controls[hidden] { display: none; }
 @media (max-width: 600px) {
   h1 { flex-direction: column; text-align: center; gap: 12px; }
-  h1 .logo { width: 72px; height: 72px; }
+  h1 .logo { width: 64px; height: 64px; }
+  main.landing { padding-top: 12px; padding-bottom: 12px; }
+  .dropzone { padding: 28px 16px; margin-top: 20px; }
   h1 .title span { display: block; }
   header { text-align: center; }
 }
