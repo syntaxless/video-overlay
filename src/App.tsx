@@ -206,11 +206,48 @@ export default function App() {
     }
   }
 
+  // Drop a video (or a data log) anywhere on the page.
+  const [dragging, setDragging] = useState(false)
+  const dropRef = useRef<(files: File[]) => void>(() => {})
+  dropRef.current = (files) => {
+    if (busy) return
+    const video = files.find((f) => f.type.startsWith('video/') || /\.(mp4|mov)$/i.test(f.name))
+    const logFile = files.find((f) => /\.(csv|txt|gpx|fit)$/i.test(f.name))
+    if (video) openVideo(video)
+    if (logFile) openLog(logFile)
+    if (!video && !logFile && files.length) setStatus({ kind: 'error', message: `Can't open ${files[0].name}. Drop an MP4 or MOV video, or a CSV, GPX or FIT log.` })
+  }
+  useEffect(() => {
+    let depth = 0
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent) => { if (hasFiles(e)) { depth++; setDragging(true) } }
+    const leave = (e: DragEvent) => { if (hasFiles(e) && --depth <= 0) { depth = 0; setDragging(false) } }
+    const over = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault() }
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      depth = 0
+      setDragging(false)
+      dropRef.current([...(e.dataTransfer?.files ?? [])])
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
+
   const exporting = status.kind === 'exporting'
   const busy = exporting || status.kind === 'loading'
 
   return (
-    <main>
+    <main className={file ? undefined : 'landing'}>
+      {dragging && <div className="drop-overlay">Drop your video to start</div>}
       <header>
         <h1>
           <img className="logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={36} height={36} />
@@ -221,7 +258,25 @@ export default function App() {
         </p>
       </header>
 
-      <section className="controls">
+      {!file && (
+        <label className={`dropzone${busy ? ' disabled' : ''}`}>
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <strong>Drag a video here to get started</strong>
+          <span className="muted">or click to choose one (MP4 or MOV, ideally from a GoPro)</span>
+          <span className="muted small">You can also drop an OBD CSV, GPX or FIT log.</span>
+          <input
+            type="file"
+            accept="video/mp4,video/quicktime,.mp4,.mov"
+            hidden
+            disabled={busy}
+            onChange={(e) => e.target.files?.[0] && openVideo(e.target.files[0])}
+          />
+        </label>
+      )}
+
+      <section className="controls" hidden={!file}>
         <label className="button">
           Open video
           <input
